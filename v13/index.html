@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-title" content="Bastion">
+<meta name="theme-color" content="#120c1c">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../symbol-192.png">
+<link rel="apple-touch-icon" href="../symbol-180.png">
+<title>Letzte Bastion zusammen</title>
+<style>
+@font-face{font-family:Barlow;font-weight:700;src:url(Barlow-Bold.ttf)}
+@font-face{font-family:Barlow;font-weight:500;src:url(Barlow-Medium.ttf)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#120c1c;color:#f4eef2;font:500 18px/1.35 Barlow,system-ui,sans-serif;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+#canvas{display:block;position:fixed;inset:0;outline:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#vorn{position:fixed;inset:0;overflow:auto;display:grid;align-items:safe center;padding:calc(16px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));background:linear-gradient(90deg,#120c1c 0 30%,#120c1cb0 60%,#120c1c40),url(titel.jpg) 70% center/cover #120c1c}
+#karte{width:min(430px,100%)}
+h1{margin:0 0 4px;font-size:40px;line-height:1;font-weight:700}
+p{margin:0 0 14px;color:#d8cddd}
+label{display:block;font-weight:700;margin-bottom:4px}
+input{width:100%;height:50px;padding:0 14px;border:2px solid #6b5c80;border-radius:10px;background:#120c1ce0;color:#fff;font:700 20px Barlow,system-ui,sans-serif}
+input:focus-visible,button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
+#code{text-transform:uppercase;letter-spacing:.2em}
+button{height:52px;width:100%;padding:0 16px;border:0;border-radius:10px;background:#4dd0e1;color:#06121a;font:700 21px Barlow,system-ui,sans-serif;touch-action:manipulation}
+button.zwei{background:#3a3150;color:#f4eef2}
+button:disabled{opacity:.5}
+.reihe{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+#runde{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;margin-bottom:12px}
+#qr{width:148px;height:148px;border-radius:8px;background:#fff}
+#grosser{font-size:46px;line-height:1;font-weight:700;letter-spacing:.08em;color:#ffd54f}
+#wer{margin:6px 0 0;padding:0;list-style:none;font-weight:700}
+#stand{min-height:1.4em;margin:12px 0 0;color:#ffd54f}
+#leisten{height:auto;margin-top:10px;padding:8px;background:none;color:#4dd0e1;font-size:17px;text-decoration:underline;text-underline-offset:3px}
+ol{margin:0 0 12px;padding-left:1.3em;color:#f4eef2}
+li+li{margin-top:4px}
+#wer li+li{margin:0}
+@media (orientation:landscape){#karte:has(#anleitung:not([hidden])){width:min(640px,100%)}}
+#balken{height:6px;margin-top:8px;border-radius:3px;background:#3a3150;overflow:hidden}
+#balken div{height:100%;width:0;background:#4dd0e1}
+@media (orientation:portrait){#vorn{background:linear-gradient(#120c1c00,#120c1ce0 45%,#120c1c),url(titel.jpg) 62% top/auto 60% no-repeat #120c1c;align-items:safe end}}
+@media (max-height:420px){h1{font-size:32px}p{margin-bottom:8px;font-size:16px}input,button{height:46px}#qr{width:128px;height:128px}li{font-size:16px;line-height:1.25}.reihe{margin-top:9px}#stand{margin-top:8px}}
+</style>
+
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<main id="vorn"><div id="karte">
+  <h1>Letzte Bastion</h1>
+  <section id="wahl">
+    <p id="satz">Verteidigt den Turm zusammen, jeder am eigenen Handy.</p>
+    <label for="name">Dein Name</label>
+    <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" enterkeyhint="done">
+    <div id="codefeld" hidden style="margin-top:10px"><label for="code">Code der Runde</label>
+    <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"></div>
+    <div class="reihe" id="knoepfe"><button id="neu">Runde eröffnen</button><button id="mit">Mitspielen</button></div>
+    <button id="tv" class="zwei" style="margin-top:10px" hidden>Am Fernseher zeigen, Handys steuern</button>
+    <button id="leisten" hidden>Ohne Browserleisten spielen</button>
+  </section>
+  <section id="anleitung" hidden>
+    <p>Safari kann am iPhone kein Vollbild. Vom Home-Bildschirm startet das Spiel ohne Leisten:</p>
+    <ol>
+      <li>Tippe auf <b>Teilen</b>, das Quadrat mit dem Pfeil. Siehst du es nicht, steckt es hinter den drei Punkten.</li>
+      <li>Wähle <b>Zum Home-Bildschirm</b> und dann <b>Hinzufügen</b>.</li>
+      <li>Öffne dort <b>Bastion</b> und gib deinen Namen <span id="mitwas">und den Code der Runde</span> ein.</li>
+      <li>Halte das iPhone quer. Dreht sich nichts, schalte die Ausrichtungssperre aus.</li>
+    </ol>
+    <button class="zwei" id="zurueck">Zurück</button>
+  </section>
+  <section id="raum" hidden>
+    <div id="runde"><canvas id="qr" width="1" height="1" role="img" aria-label="QR-Code zum Beitreten"></canvas>
+    <div>Code <div id="grosser"></div><ul id="wer"></ul></div></div>
+    <p>Die anderen scannen das mit der Kamera oder öffnen deinen Link. Vom Home-Bildschirm geben sie den Code ein.</p>
+    <div class="reihe"><button class="zwei" id="teilen">Link schicken</button><button id="los">Zum Spiel</button></div>
+  </section>
+  <div id="stand" role="status"></div>
+  <div id="balken"><div></div></div>
+</div></main>
+<script src="peerjs.js"></script>
+<script src="qrcode.js"></script>
+<script src="netz.js"></script>
+<script src="pad.js"></script>
+<script src="fernseher.js"></script>
+<script src="index.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":801884,"index.wasm":27273617},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+config.executable = 'index';
+const sag = t => { $('stand').textContent = t; };
+const fehler = e => { console.error(e); sag('Das hat nicht geklappt: ' + (e && e.message || e)); };
+
+// Engine und Spieldaten liegen gepackt neben der Seite (siehe web_packen.py). Sie laden schon, während man den Namen eintippt.
+const GEPACKT = {"index.wasm": 6320900, "index.pck": 745904};
+const gesamt = Object.values(GEPACKT).reduce((a, b) => a + b, 0);
+const original = window.fetch.bind(window);
+let geladen = 0;
+const holen = async name => {
+  for (let versuch = 0; ; versuch++) {
+    let hier = 0;
+    try {
+      const antwort = await original('' + name + '.bin');
+      if (!antwort.ok) throw new Error('Spieldatei fehlt (' + antwort.status + ')');
+      const leser = antwort.body.getReader(), teile = [];
+      for (let t; !(t = await leser.read()).done;) {
+        teile.push(t.value); hier += t.value.length; geladen += t.value.length;
+        $('balken').firstElementChild.style.width = Math.min(100, 100 * geladen / gesamt) + '%';
+      }
+      return new Blob(teile);
+    } catch (e) { geladen -= hier; if (versuch > 4) throw e; await new Promise(r => setTimeout(r, 1500)); }
+  }
+};
+// Im geteilten Bild am Fernseher nehmen alle Felder dieselben Daten.
+const vorrat = FERN.teil ? { ...FERN.vorrat } : Object.fromEntries(Object.keys(GEPACKT).map(n => [n, holen(n)]));
+if (!FERN.teil) FERN.vorrat = { ...vorrat };
+const alles = Promise.all(Object.values(vorrat)).then(() => { $('balken').hidden = true; });
+alles.catch(fehler);
+window.fetch = async (ziel, opt) => {
+  const name = (typeof ziel === 'string' ? ziel : ziel.url).split('?')[0].split('/').pop();
+  if (!(name in GEPACKT)) return original(ziel, opt);
+  const strom = (await vorrat[name]).stream().pipeThrough(new DecompressionStream('gzip'));
+  delete vorrat[name];
+  return new Response(strom, { headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
+};
+
+let gestartet = false;
+const spielen = async () => {
+  if (gestartet) return;
+  gestartet = true;
+  $('los').disabled = true;
+  sag('Lädt das Spiel …');
+  document.activeElement?.blur();
+  try {
+    if (!window.DecompressionStream) throw new Error('Der Browser ist zu alt. Am iPhone braucht es iOS 16.4 oder neuer.');
+    const fehlt = Engine.getMissingFeatures({ threads: false });
+    if (fehlt.length) throw new Error('Dem Browser fehlt: ' + fehlt.join(', '));
+    await alles;
+    sag('Startet …');
+    await new Engine(config).startGame({});
+    $('vorn').hidden = true;
+    // Ein Controller am Handy steuert das Spiel. Im geteilten Bild kommen die Eingaben von den Handys.
+    if (!FERN.teil) PAD.start(PAD.in_post);
+  } catch (e) { gestartet = false; $('los').disabled = false; fehler(e); }
+};
+// Vollbild geht am iPhone nicht, dort hilft nur der Home-Bildschirm (siehe Anleitung). Überall sonst nur aus einem Tippen heraus.
+const gross = () => {
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+};
+
+// Nach Tastatur oder Drehen bleibt Safari manchmal verschoben stehen.
+for (const was of ['resize', 'orientationchange', 'focusout']) addEventListener(was, () => setTimeout(() => scrollTo(0, 0), 150));
+
+const L = NETZ.lager;
+const als_app = navigator.standalone === true || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches;
+const iphone = /iPhone|iPod/.test(navigator.userAgent);
+const kennung = () => location.hash.slice(1).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+const link = () => location.origin + location.pathname.replace(/index\.html$/, '') + '#' + NETZ.code;
+$('name').value = L.lies('name') || '';
+let mitcode = false;
+const zeigen = () => {
+  const c = kennung();
+  if (c) $('code').value = c;
+  if (c && c !== meine()) {
+    mitcode = true;
+    $('codefeld').hidden = false;
+    $('neu').className = 'zwei'; $('mit').className = '';
+    $('satz').textContent = 'Du bist zur Runde ' + c + ' eingeladen.';
+  }
+};
+// Der Code der eigenen Runde gilt einen Abend lang, auch wenn die Seite neu lädt.
+const meine = () => { try { const m = JSON.parse(L.lies('runde')); return Date.now() - m.zeit < 432e5 ? m.code : ''; } catch { return ''; } };
+const name = () => { const n = $('name').value.trim(); if (!n) { sag('Schreib zuerst deinen Namen hinein.'); $('name').focus(); return ''; } L.schreib('name', n); return n; };
+const qr = (c, text) => {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(), g = 6; c.width = c.height = (n + 8) * g;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.width); x.fillStyle = '#000';
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (q.isDark(i, j)) x.fillRect((j + 4) * g, (i + 4) * g, g, g);
+};
+const ereignis = (was, wert) => {
+  if (was === 'leute') $('wer').replaceChildren(...wert.filter(l => l.da).map(l => Object.assign(document.createElement('li'), { textContent: l.name })));
+  if (was === 'sucht' && !gestartet && wert) sag(wert);
+  if (was === 'fehler') { sag(wert); if (!gestartet) { NETZ.ende(); $('wahl').hidden = false; $('raum').hidden = true; } }
+  if (was === 'offen' && !gestartet) {
+    sag('');
+    $('wahl').hidden = true; $('raum').hidden = false;
+    $('grosser').textContent = wert;
+    qr($('qr'), link());
+  }
+  if (was === 'drin') NETZ.am_tv ? FERN.als_handy() : spielen();
+  // Die Runde läuft noch in einer älteren Fassung: dorthin wechseln.
+  if (was === 'alt') { const code = NETZ.code; NETZ.ende(); location.href = '../' + wert + '/' + location.search + '#' + code; }
+};
+// Laptop am Fernseher: Er zeigt alle Spieler, die Handys sind nur Steuerung.
+$('tv').hidden = !matchMedia('(hover:hover) and (pointer:fine)').matches;
+$('tv').onclick = () => {
+  const code = meine() || NETZ.zufall(4);
+  L.schreib('runde', JSON.stringify({ code, zeit: Date.now() }));
+  history.replaceState(null, '', '#' + code);
+  gross(); $('vorn').hidden = true;
+  FERN.starten(code, qr);
+};
+$('neu').onclick = () => {
+  const n = name(); if (!n) return;
+  const code = meine() || NETZ.zufall(4);
+  L.schreib('runde', JSON.stringify({ code, zeit: Date.now() }));
+  sag('Eröffnet die Runde …');
+  history.replaceState(null, '', '#' + code);
+  NETZ.ende(); NETZ.start('wirt', code, n, ereignis);
+};
+$('mit').onclick = () => {
+  const n = name(); if (!n) return;
+  if ($('codefeld').hidden) { $('codefeld').hidden = false; $('code').focus(); return; }
+  const code = $('code').value.toUpperCase().trim();
+  if (!/^[A-Z]{4}$/.test(code)) return sag('Der Code hat vier Buchstaben.');
+  L.schreib('zuletzt', JSON.stringify({ code, zeit: Date.now() }));
+  sag('Verbindet mit Runde ' + code + ' …');
+  document.activeElement?.blur();
+  gross();
+  NETZ.ende(); NETZ.start('gast', code, n, ereignis);
+};
+$('code').onkeydown = e => { if (e.key === 'Enter') $('mit').click(); };
+$('los').onclick = () => { gross(); spielen(); };
+$('teilen').onclick = async () => {
+  try {
+    if (navigator.share) return await navigator.share({ title: 'Letzte Bastion', text: 'Spiel mit, Code ' + NETZ.code, url: link() });
+    await navigator.clipboard.writeText(link()); sag('Link kopiert.');
+  } catch (e) { if (e.name !== 'AbortError') sag(link()); }
+};
+$('code').oninput = () => { const c = $('code'); c.value = c.value.toUpperCase().replace(/[^A-Z]/g, ''); };
+const anleitung = an => { $('anleitung').hidden = !an; $('wahl').hidden = an; };
+$('leisten').onclick = () => {
+  const c = $('code').value;
+  $('mitwas').textContent = c ? 'und den Code ' + c : 'und den Code der Runde';
+  sag(''); anleitung(true);
+};
+$('zurueck').onclick = () => anleitung(false);
+$('leisten').hidden = !iphone || als_app || !!document.documentElement.requestFullscreen;
+addEventListener('hashchange', zeigen);
+zeigen();
+if (FERN.teil) { $('wahl').hidden = true; spielen(); }
+// Vom Home-Bildschirm gibt es keinen Einladungslink. Dort steht das Feld für den Code gleich da, mit dem letzten Code von heute.
+if (als_app && !mitcode) {
+  $('codefeld').hidden = false;
+  try { const m = JSON.parse(L.lies('zuletzt')); if (Date.now() - m.zeit < 432e5) $('code').value = m.code; } catch {}
+  $('satz').textContent = 'Eröffne eine Runde oder gib den Code der anderen ein.';
+}
+}
+</script>
+</body>
+</html>
+
