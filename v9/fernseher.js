@@ -1,0 +1,297 @@
+// Fernseher-Modus. Ein Laptop zeigt alle Spieler im geteilten Bild, die Handys sind nur Steuerung.
+// Jedes Feld ist ein eigenes, unverändertes Spiel in einem Rahmen (?teil=1, 2, ...). Feld 1 ist der Wirt, die anderen sind Gäste.
+// Untereinander reden sie hier auf der Seite, dafür bekommt jedes Feld ein eigenes NETZ. Mit den Handys redet die Seite über netz.js.
+// Nachrichten zwischen Seite und Handy beginnen mit "f": hin der Stand eines Felds, zurück Eingaben als JSON-Liste.
+window.FERN = (() => {
+  const FARBEN = ['#00bfa5', '#ff8a1f', '#ab47ff', '#7cb342', '#ff5fa8', '#ffd54f'];
+  const STUFEN = ['Leicht', 'Normal', 'Schwer', 'Albtraum'];
+  const el = (art, eig = {}, ...kinder) => {
+    const e = document.createElement(art);
+    for (const [k, w] of Object.entries(eig)) k === 'style' ? e.style.cssText = w : k === 'tipp' ? e.addEventListener('pointerdown', x => { x.preventDefault(); if (!e.disabled) w(x); }) : e[k] = w;
+    e.append(...kinder.filter(k => k !== null && k !== undefined));
+    return e;
+  };
+  const stil = text => document.head.append(el('style', { textContent: text }));
+
+  // --- Ein Feld im geteilten Bild ---
+  const teil = parent !== window && parent.FERN ? +new URLSearchParams(location.search).get('teil') : 0;
+  if (teil) {
+    const p = parent.FERN;
+    window.NETZ = {
+      lager: p.lager, zufall: NETZ.zufall, ich: teil, code: p.code(), fern: () => teil, leute: () => p.leute(), steht: () => true,
+      senden: (ziel, text) => p.senden(teil, ziel, text), holen: () => p.holen(teil), eingaben: () => p.eingaben(teil), handy: text => p.melden(teil, text),
+      lies: k => p.lies(teil, k), schreib: (k, w) => p.schreib(teil, k, w), merken: t => p.merken(t), gemerkt: () => p.gemerkt(), raender: () => '0,0,0,0',
+    };
+    return { teil, vorrat: p.vorrat };
+  }
+
+  // --- Die Seite am Fernseher ---
+  const felder = new Map();     // Nummer im Spiel -> { name, da, post, zustand, ein, rahmen, kasten, stand }
+  // Diese Wünsche betreffen alle und gehen immer an den Wirt.
+  const FUER_ALLE = ['stufe', 'endlos', 'klassen', 'start', 'weiter', 'nochmal', 'neu', 'lobby'];
+  let gitter, tafel, ecke, malen, status = '';
+  const wirt = () => felder.get(1)?.stand;
+
+  const aufteilen = () => {
+    const n = felder.size, spalten = n < 3 ? 1 : n < 5 ? 2 : 3;
+    gitter.style.gridTemplateColumns = `repeat(${spalten},minmax(0,1fr))`;
+    gitter.style.gridTemplateRows = `repeat(${Math.max(1, Math.ceil(n / spalten))},minmax(0,1fr))`;
+    for (const f of felder.values()) f.kasten.classList.toggle('weg', !f.da);
+  };
+  const tafel_zeigen = () => {
+    const s = wirt();
+    tafel.hidden = !!s && s.l !== 'VORSTELLUNG';
+    ecke.textContent = 'Mitspielen: Code ' + NETZ.code;
+    ecke.hidden = !tafel.hidden || s.l !== 'BAUEN';
+    tafel.querySelector('ul').replaceChildren(...[...felder].filter(([, f]) => f.da).map(([nr, f]) => el('li', {}, el('i', { style: 'background:' + FARBEN[nr - 1] }), f.name,
+      el('small', { textContent: !f.stand ? 'lädt …' : f.stand.kl ? f.stand.kn : 'bereit' }))));
+    tafel.querySelector('#tvsatz').textContent = status || (!felder.size ? 'Scannt den Code mit dem Handy oder gebt ihn auf der Seite ein.'
+      : s ? `Stärke ${STUFEN[s.st]}, ${s.en ? 'endlos' : 'fünf Wellen'}${s.kl ? ', mit Klassen' : ''}. Einstellen und starten könnt ihr am Handy.` : 'Das Spiel lädt …');
+  };
+  const leute_neu = liste => {
+    for (const l of liste) {
+      if (l.id < 2) continue;
+      const nr = l.id - 1;
+      let f = felder.get(nr);
+      if (!f) {
+        // Der Reihe nach: Ohne Feld 1 gibt es keinen Wirt.
+        const rahmen = el('iframe', { src: location.pathname + '?teil=' + nr, allow: 'autoplay; fullscreen' });
+        f = { post: [], zustand: new Map(), ein: [], rahmen, stand: null, kasten: el('div', { className: 'feld' }, rahmen, el('b', {})) };
+        f.kasten.style.setProperty('--f', FARBEN[nr - 1]);
+        felder.set(nr, f); gitter.append(f.kasten);
+      }
+      if (f.da && !l.da) f.ein.push('["s",0,0,0]', '["k","sprung",0]', '["k","feuer",0]');
+      f.name = l.name; f.da = l.da;
+      f.kasten.lastChild.textContent = l.name + ' ist gerade weg';
+      if (l.da && f.text) NETZ.senden(nr + 1, 'f' + f.text);
+    }
+    aufteilen(); tafel_zeigen();
+  };
+  const starten = (code, qr) => {
+    malen = qr;
+    stil(`#fern{position:fixed;inset:0;background:#120c1c;z-index:5}#fern .gitter{position:absolute;inset:0;display:grid;gap:4px}
+#fern .feld{position:relative;overflow:hidden;border-bottom:4px solid var(--f)}#fern iframe{width:100%;height:100%;border:0;display:block}
+#fern .feld>b{display:none;position:absolute;inset:0;background:#120c1ccc;place-items:center;font-size:2.4vw}#fern .feld.weg>b{display:grid}
+#tafel{position:absolute;inset:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5vw;align-items:center;padding:6vh 7vw;background:linear-gradient(90deg,#120c1c 0 45%,#120c1cc0),#120c1c}
+#tafel canvas{height:min(56vh,36vw);width:min(56vh,36vw);border-radius:14px;background:#fff}#tafel h1{font-size:5vw}#tafel .code{font-size:7vw;line-height:1.1;letter-spacing:.08em;font-weight:700;color:#ffd54f}
+#tafel p{font-size:1.9vw;margin:0 0 1vh}#tafel ul{list-style:none;margin:2vh 0;padding:0;font-size:2.3vw;font-weight:700}#tafel li{display:flex;gap:1vw;align-items:center;margin:0 0 .6vh;font-size:2.3vw}
+#tafel i{width:1.8vw;height:1.8vw;border-radius:4px}#tafel small{font-weight:500;color:#b9adc4;font-size:1.7vw}
+#ecke{position:absolute;left:72%;top:8px;transform:translateX(-50%);padding:4px 14px;border-radius:8px;background:#120c1cd0;color:#ffd54f;font-weight:700;font-size:1.4vw}`);
+    gitter = el('div', { className: 'gitter' });
+    const c = el('canvas', { width: 1, height: 1 });
+    tafel = el('div', { id: 'tafel' }, c, el('div', {}, el('h1', { textContent: 'Letzte Bastion' }), el('div', { className: 'code', textContent: code }),
+      el('p', { textContent: location.host + location.pathname.replace(/\/$/, '') }), el('ul'), el('p', { id: 'tvsatz' })));
+    ecke = el('div', { id: 'ecke', hidden: true });
+    document.body.append(el('div', { id: 'fern' }, gitter, tafel, ecke));
+    NETZ.tv = true;
+    NETZ.hoerer = (von, text) => {
+      const f = felder.get(von - 1);
+      if (!f || text[0] !== 'f') return;
+      let e; try { e = JSON.parse(text.slice(1)); } catch { return; }
+      const ziel = FUER_ALLE.includes(e[1]) && e[0] === 't' ? felder.get(1) : f;
+      ziel.ein.push(JSON.stringify(e));
+      if (ziel.ein.length > 400) ziel.ein.splice(0, 200);
+    };
+    NETZ.start('wirt', code, 'Fernseher', (was, wert) => {
+      if (was === 'offen') { malen(c, location.origin + location.pathname + '#' + code); status = ''; tafel_zeigen(); }
+      if (was === 'sucht' || was === 'fehler') { status = wert; tafel_zeigen(); }
+      if (was === 'leute') leute_neu(wert);
+    });
+    tafel_zeigen();
+  };
+
+  // --- Das Handy als Steuerung ---
+  let stand = null, pult, zuletzt = '';
+  const sag = (...e) => NETZ.senden(0, 'f' + JSON.stringify(e));
+  const knopf = (text, tun, art = '') => el('button', { textContent: text, className: art, tipp: tun });
+  const tipp = (...e) => () => { sag('t', ...e); navigator.vibrate?.(8); };
+
+  const klassenwahl = s => s.kl ? [el('div', { className: 'reihe4' }, ...s.kls.map((k, i) => knopf(k[0], tipp('klasse', i), i === s.ki ? '' : 'zwei'))), el('p', { textContent: s.kls[s.ki][1] })] : [];
+  const lobby = s => el('div', { className: 'karte' }, el('h1', { textContent: 'Dein Handy steuert' }), el('p', { textContent: 'Das Bild ist am Fernseher.' }), ...klassenwahl(s),
+    el('div', { className: 'reihe3' }, knopf('Stärke: ' + STUFEN[s.st], tipp('stufe'), 'zwei'), knopf(s.en ? 'Endlos' : 'Fünf Wellen', tipp('endlos'), 'zwei'), knopf('Klassen: ' + (s.kl ? 'an' : 'aus'), tipp('klassen'), 'zwei')),
+    s.gem ? knopf('Weiter bei Welle ' + s.gem, tipp('weiter')) : null, knopf('Los geht’s', tipp('start')));
+  const ende = s => el('div', { className: 'karte' }, el('h1', { textContent: s.gut ? 'Die Bastion steht!' : 'Der Turm ist gefallen' }),
+    s.gut ? null : knopf('Welle ' + s.w + ' noch einmal', tipp('nochmal')), knopf('Ganz von vorn', tipp('neu'), s.gut ? '' : 'zwei'), knopf('Stärke oder Modus ändern', tipp('lobby'), 'zwei'));
+  const bau = s => {
+    const karte = el('div', { className: 'plan' }, el('span', { className: 'turm' }));
+    s.pl.forEach((p, i) => {
+      const e = el('span', { className: 'platz' + (p[2] ? ' falle' : '') + (p[3] ? ' voll' : '') + (i === s.gw ? ' an' : ''), textContent: p[3] ? p[3] + (p[4] + 1) : '+', style: `left:${50 + p[0] * 50}%;top:${50 + p[1] * 50}%` });
+      karte.append(e);
+    });
+    // Der nächste Platz zählt, dann muss man nicht genau treffen.
+    karte.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const r = karte.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
+      let best = -1, weit = 0.3;
+      s.pl.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < weit) { weit = d; best = i; } });
+      if (best >= 0) tipp('platz', best)();
+    });
+    return el('div', { className: 'bau' }, karte, el('div', { className: 'rechts' },
+      el('div', { className: 'kopf' }, el('b', { textContent: s.titel }), el('b', { className: 'geld', textContent: '◆ ' + s.g })),
+      ...(s.gw < 0 ? [el('p', { textContent: 'Tippe links einen Bauplatz an. Eckig sind Fallen auf dem Weg, rund sind Geschütze.' }), ...klassenwahl(s)]
+        : s.an.map((a, i) => { const k = knopf('', tipp('angebot', i), 'zwei angebot'); k.classList.toggle('teuer', !a[2]); k.append(el('span', {}, el('b', { textContent: a[0] }), a[3] ? el('small', { textContent: a[3] }) : null), el('b', { className: 'geld', textContent: (a[4] ? '+' : '◆ ') + a[1] })); return k; })),
+      knopf(s.los, tipp('los'), 'gelb')));
+  };
+
+  // Gleiche Anordnung und gleiche Regeln wie steuerung.gd
+  const KNOEPFE = { feuer: [152, 142, 60, '✛'], sprung: [54, 82, 40, '⌃'], zielen: [60, 214, 38, '◎'], wurf: [268, 68, 36, '●'] };
+  let feld = null;
+  const kampf = () => {
+    const wurzel = el('div', { className: 'kampf' }, el('div', { className: 'stick' }, el('i')), el('div', { className: 'leben' }, el('i')), el('p', { className: 'info' }));
+    const kreise = {};
+    for (const [n, k] of Object.entries(KNOEPFE)) wurzel.append(kreise[n] = el('div', { className: 'kreis ' + n, textContent: k[3] }));
+    const finger = new Map();
+    let u = 1, w = 1, h = 1, links = 0, oben = 0, stick = null, s = [0, 0, 0], gesendet = '', zeit = 0, bx = 0, by = 0, lebt = true;
+    const ort = n => [w - KNOEPFE[n][0] * u, h - KNOEPFE[n][1] * u];
+    const mass = () => {
+      const r = wurzel.getBoundingClientRect();
+      w = r.width; h = r.height; links = r.left; oben = r.top; u = Math.min(w, h) / 560 * (w < h ? 0.9 : 1);
+      for (const n in kreise) { const [x, y] = ort(n), g = KNOEPFE[n][2] * u; kreise[n].style.cssText += `;left:${x - g}px;top:${y - g}px;width:${2 * g}px;height:${2 * g}px;font-size:${g}px;line-height:${2 * g - 4}px`; }
+      stick_malen();
+    };
+    const stick_malen = () => {
+      const r = 66 * u, m = stick ? stick.mitte : [130 * u, h - 120 * u], e = wurzel.firstChild;
+      e.style.cssText = `left:${m[0] - r}px;top:${m[1] - r}px;width:${2 * r}px;height:${2 * r}px`;
+      const d = stick ? [stick.ort[0] - m[0], stick.ort[1] - m[1]] : [0, 0], l = Math.max(1, Math.hypot(...d) / r);
+      e.firstChild.style.transform = `translate(${d[0] / l}px,${d[1] / l}px)`;
+      e.classList.toggle('rennt', !!s[2]);
+    };
+    const ziehen = p => {
+      const r = 66 * u;
+      stick.ort = p;
+      const hoch = [stick.start[0] - p[0], stick.start[1] - p[1]];
+      stick.rastet = hoch[1] > r * 2.5 && Math.abs(hoch[0]) < r * 1.3;
+      let d = [p[0] - stick.mitte[0], p[1] - stick.mitte[1]], l = Math.hypot(...d);
+      const frei = r * (d[1] < 0 && Math.abs(d[0]) < -d[1] ? 1.45 : 1.1);
+      if (l > frei) { stick.mitte = [p[0] - d[0] / l * frei, p[1] - d[1] / l * frei]; d = [d[0] / l * frei, d[1] / l * frei]; l = frei; }
+      const t = Math.min(1, Math.max(0, (l / r - 0.12) / 0.53)), vorn = l ? -d[1] / l : 0;
+      const rennt = stick.rastet || (s[2] ? l / r >= 1.05 && vorn > 0.5 : l / r >= 1.25 && vorn > 0.7);
+      s = l ? [+(d[0] / l * t).toFixed(3), +(d[1] / l * t).toFixed(3), +rennt] : [0, 0, 0];
+    };
+    const drueck = (n, an) => { sag('k', n, +an); kreise[n].classList.toggle('an', an); };
+    const wo = t => [t.clientX - links, t.clientY - oben];
+    wurzel.addEventListener('touchstart', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        const p = wo(t), n = Object.keys(KNOEPFE).find(k => { const o = ort(k); return Math.hypot(p[0] - o[0], p[1] - o[1]) < KNOEPFE[k][2] * u + 8 * u; });
+        if (!n && p[0] < w * 0.42 && !stick) { stick = { id: t.identifier, start: p, mitte: p, ort: p, rastet: false }; s = [0, 0, 0]; stick_malen(); continue; }
+        finger.set(t.identifier, { p, n, neu: true });
+        if (n) { drueck(n, true); navigator.vibrate?.(8); }
+      }
+    }, { passive: false });
+    wurzel.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        const p = wo(t);
+        if (stick && t.identifier === stick.id) { ziehen(p); stick_malen(); continue; }
+        const f = finger.get(t.identifier);
+        if (!f) continue;
+        if (f.neu) f.neu = false; else { bx += p[0] - f.p[0]; by += p[1] - f.p[1]; }
+        f.p = p;
+      }
+    }, { passive: false });
+    const weg = e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (stick && t.identifier === stick.id) { s = stick.rastet ? [0, -1, 1] : [0, 0, 0]; stick = null; stick_malen(); continue; }
+        const f = finger.get(t.identifier);
+        finger.delete(t.identifier);
+        if (f?.n) drueck(f.n, false);
+      }
+    };
+    wurzel.addEventListener('touchend', weg, { passive: false });
+    wurzel.addEventListener('touchcancel', weg, { passive: false });
+    const lauf = jetzt => {
+      if (!lebt) return;
+      const lang = Math.max(w, h);
+      if (bx || by) { sag('b', +(bx / lang).toFixed(5), +(by / lang).toFixed(5)); bx = by = 0; }
+      const t = s.join();
+      // Auch ohne Änderung ab und zu, falls der Fernseher zwischendurch losgelassen hat
+      if (t !== gesendet || jetzt - zeit > 250) { if (t !== gesendet || t !== '0,0,0') sag('s', ...s); gesendet = t; zeit = jetzt; }
+      requestAnimationFrame(lauf);
+    };
+    requestAnimationFrame(lauf);
+    addEventListener('resize', mass);
+    return { wurzel, mass, zu() { lebt = false; removeEventListener('resize', mass); if (gesendet !== '0,0,0') sag('s', 0, 0, 0); },
+      zeigen(z) {
+        wurzel.querySelector('.leben i').style.width = z.h * 100 + '%';
+        wurzel.querySelector('.info').textContent = z.weg > 0 ? 'Umgehauen, zurück in ' + z.weg : z.kl ? z.kn : '';
+        kreise.wurf.style.setProperty('--v', z.b); kreise.sprung.style.setProperty('--v', z.t);
+        kreise.zielen.classList.toggle('an', !!z.z);
+      } };
+  };
+  const empfangen = (von, text) => {
+    if (text[0] !== 'f') return;
+    const neu = JSON.parse(text.slice(1));
+    if (stand && neu.h < stand.h - 0.02 && neu.l === 'KAMPF') navigator.vibrate?.(neu.weg ? 200 : 30);
+    stand = neu;
+    const im_kampf = ['KAMPF', 'GESCHAFFT', 'SCHLUSS'].includes(stand.l);
+    if (im_kampf) {
+      if (!feld) { feld = kampf(); pult.replaceChildren(feld.wurzel); feld.mass(); }
+      feld.zeigen(stand); zuletzt = ''; return;
+    }
+    if (feld) { feld.zu(); feld = null; }
+    // Nur neu aufbauen, wenn sich etwas Sichtbares ändert
+    const bild = JSON.stringify({ ...stand, b: 0, t: 0, h: 0, z: 0, weg: 0 });
+    if (bild === zuletzt) return;
+    zuletzt = bild;
+    pult.replaceChildren(stand.l === 'BAUEN' ? bau(stand) : stand.l === 'ERGEBNIS' ? ende(stand) : lobby(stand));
+    if (PAD.da() && stand.l !== 'BAUEN') PAD.malen(pult);
+  };
+  const handy = () => {
+    if (pult) return;
+    stil(`#pult{position:fixed;inset:0;z-index:5;background:#120c1c;color:#f4eef2;overflow:auto;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#pult .karte{max-width:640px;min-height:100%;margin:0 auto;display:flex;flex-direction:column;justify-content:center;gap:9px}#pult p{margin:0}#pult button{height:48px;font-size:18px;padding:0 8px;flex:none}
+#pult .reihe3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#pult .reihe4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#pult .reihe4 button{font-size:clamp(12px,2.6vw,17px);padding:0 2px}
+#pult .bau{height:100%;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px}#pult .plan{position:relative;height:100%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#3f8f4c 0 62%,#b4502c 64% 100%);touch-action:none}
+#pult .plan span{position:absolute;transform:translate(-50%,-50%)}#pult .turm{left:50%;top:50%;width:13%;height:13%;border-radius:4px;background:#d9dee8}
+#pult .platz{width:34px;height:34px;border-radius:50%;border:2px solid #4dd0e1;background:#120c1cc0;font-weight:700;font-size:15px;display:grid;place-items:center}#pult .falle{border-radius:7px;border-color:#ffd54f}#pult .voll{background:#f4eef2;color:#120c1c}#pult .an{outline:4px solid #fff;z-index:1}
+#pult .rechts{display:flex;flex-direction:column;gap:8px;overflow:auto}#pult .kopf{display:flex;justify-content:space-between}#pult .geld{color:#ffd54f}#pult .angebot{height:auto;min-height:52px;display:flex;justify-content:space-between;align-items:center;text-align:left;padding:6px 12px;line-height:1.15}#pult .angebot small{display:block;font-weight:500;font-size:14px;color:#cfc3d8}#pult .teuer{opacity:.5}
+#pult .bau .reihe4{grid-template-columns:1fr 1fr}#pult .bau .reihe4 button{height:40px;font-size:16px}
+#pult .gelb{background:#ffd54f;margin-top:auto}
+@media (orientation:portrait){#pult .bau{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}#pult .plan{height:auto;width:min(100%,50vh);margin:auto}}
+#pult .kampf{position:absolute;inset:env(safe-area-inset-top) max(0px,calc(env(safe-area-inset-right) - 12px)) max(0px,calc(env(safe-area-inset-bottom) - 8px)) max(0px,calc(env(safe-area-inset-left) - 12px));touch-action:none}
+#pult .kampf>*{pointer-events:none}#pult .kreis{position:absolute;border-radius:50%;border:2px solid #f4eef2;text-align:center;background:#2a2138}#pult .feuer{border-color:#4dd0e1}#pult .kreis.an{background:#6b5c80}
+#pult .wurf,#pult .sprung{border-color:transparent;background:radial-gradient(#2a2138 0 66%,transparent 67%),conic-gradient(#4dd0e1 calc(var(--v,1)*360deg),#4a3f5c 0)}#pult .sprung{background:radial-gradient(#2a2138 0 66%,transparent 67%),conic-gradient(#ffd54f calc(var(--v,1)*360deg),#4a3f5c 0)}
+#pult .stick{position:absolute;border-radius:50%;border:2px solid #8d7fa0;background:#2a213880;display:grid;place-items:center}#pult .stick i{width:42%;height:42%;border-radius:50%;background:#f4eef2}#pult .rennt i{background:#4dd0e1}
+#pult .leben{position:absolute;left:50%;top:10px;width:34%;height:12px;transform:translateX(-50%);border-radius:6px;background:#3a3150;overflow:hidden}#pult .leben i{display:block;height:100%;background:#4dd0e1}#pult .info{position:absolute;left:0;right:0;top:30px;text-align:center;font-weight:700}`);
+    pult = el('main', { id: 'pult' }, el('div', { className: 'karte' }, el('h1', { textContent: 'Verbunden' }), el('p', { textContent: 'Das Spiel lädt am Fernseher …' })));
+    document.body.append(pult);
+    NETZ.hoerer = empfangen;
+    // Controller: Startkarte und Endbild bedient er hier am Handy, alles andere geht an den Fernseher.
+    PAD.start((...e) => {
+      const karte = pult.querySelector('.karte');
+      if (karte && e[0] === 'p' && e[1] !== 'da') return PAD.menue(karte, e[1]);
+      sag(...e);
+    });
+  };
+
+  return {
+    teil: 0, vorrat: null, starten, lager: NETZ.lager, code: () => NETZ.code,
+    leute: () => JSON.stringify([...felder].map(([id, f]) => ({ id, name: f.name, da: f.da }))),
+    senden(von, ziel, text) {
+      for (const [nr, f] of felder) {
+        if (nr === von || (ziel && nr !== ziel)) continue;
+        if (text[0] === 'z') f.zustand.set(von, text);
+        else { f.post.push([von, text]); if (f.post.length > 3000) f.post.splice(0, 1000); }
+      }
+    },
+    holen(nr) {
+      const f = felder.get(nr), aus = f.post.splice(0).concat([...f.zustand]);
+      f.zustand.clear();
+      return aus.map(([v, t]) => v + '\t' + t).join('\n');
+    },
+    eingaben: nr => felder.get(nr).ein.splice(0).join('\n'),
+    lies: (nr, k) => NETZ.lager.lies(k === 'klasse' ? 'tv.klasse.' + nr : k) || '',
+    schreib: (nr, k, w) => NETZ.lager.schreib(k === 'klasse' ? 'tv.klasse.' + nr : k, w),
+    merken: t => NETZ.merken(t), gemerkt: () => NETZ.gemerkt(),
+    // Stand eines Felds an sein Handy
+    melden(nr, text) {
+      const f = felder.get(nr);
+      f.text = text; f.stand = JSON.parse(text);
+      NETZ.senden(nr + 1, 'f' + text);
+      tafel_zeigen();
+    },
+    als_handy: handy,
+  };
+})();
