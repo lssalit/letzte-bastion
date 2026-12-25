@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#120c1c">
+<link rel="icon" href="data:,">
+<title>Letzte Bastion VR-Test</title>
+<style>
+@font-face{font-family:Barlow;font-weight:700;src:url(vr1/Barlow-Bold.ttf)}
+@font-face{font-family:Barlow;font-weight:500;src:url(vr1/Barlow-Medium.ttf)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#120c1c;color:#f4eef2;font:500 20px/1.4 Barlow,system-ui,sans-serif}
+#canvas{display:block;position:fixed;inset:0;outline:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#vorn{position:fixed;z-index:2;inset:0;overflow:auto;display:grid;align-items:safe center;padding:24px;background:linear-gradient(90deg,#120c1c 0 30%,#120c1cb8 60%,#120c1c50),url(vr1/titel.jpg) 70% center/cover #120c1c}
+#karte{width:min(480px,100%)}
+h1{margin:0 0 8px;font-size:44px;line-height:1.05;font-weight:700}
+p{margin:0 0 16px;color:#d8cddd}
+button{display:block;width:100%;min-height:68px;margin-top:12px;padding:8px 18px;border:0;border-radius:10px;background:#4dd0e1;color:#06121a;font:700 25px Barlow,system-ui,sans-serif;cursor:pointer}
+button.zwei{min-height:56px;background:#3a3150;color:#f4eef2;font-size:21px}
+button:hover{filter:brightness(1.1)}
+button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+label{display:flex;gap:12px;align-items:center;margin-top:16px;min-height:44px;cursor:pointer}
+input{width:26px;height:26px;accent-color:#4dd0e1}
+#stand{min-height:1.4em;margin:14px 0 0;color:#ffd54f}
+@media (orientation:portrait){#vorn{background:linear-gradient(#120c1c30,#120c1ce0 45%,#120c1c),url(vr1/titel.jpg) 62% top/auto 60% no-repeat #120c1c;align-items:safe end}}
+</style>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="vorn"><div id="karte">
+<h1>Letzte Bastion VR-Test</h1>
+<p id="text">Du stehst selbst auf dem Turm und hältst in jeder Hand einen Blaster.</p>
+<button id="brille" disabled>Lädt …</button>
+<button id="flach" class="zwei" disabled>Ohne Brille ansehen</button>
+<label id="feld"><input type="checkbox" id="fluessig">Weniger scharf, dafür flüssiger</label>
+<p id="stand" role="status"></p>
+</div></div>
+<script src="vr1/webxr-layers-polyfill.min.js"></script>
+<script>
+const GEPACKT = {"index.wasm": 9237412, "index.pck": 835516};
+const $ = n => document.getElementById(n);
+const gesamt = Object.values(GEPACKT).reduce((a, b) => a + b, 0);
+let geladen = 0, bereit = false, vr = false;
+
+// Godot braucht XRWebGLBinding. Brillen-Browser ohne diese Schnittstelle bekommen den Ersatz.
+if (navigator.xr && !(window.XRWebGLBinding && XRWebGLBinding.prototype.createProjectionLayer)) new WebXRLayersPolyfill();
+// Schärfe wählbar, und zum Bildrand hin rechnet die Brille gröber. Das spart viel und fällt kaum auf.
+if (window.XRWebGLBinding && XRWebGLBinding.prototype.createProjectionLayer) {
+  const alt = XRWebGLBinding.prototype.createProjectionLayer;
+  XRWebGLBinding.prototype.createProjectionLayer = function (init) {
+    const schicht = alt.call(this, { ...init, scaleFactor: $('fluessig').checked ? 0.7 : 1 });
+    try { schicht.fixedFoveation = $('fluessig').checked ? 1 : 0.5; } catch (e) { /* kann nicht jede Brille */ }
+    return schicht;
+  };
+}
+
+function knoepfe() {
+  $('brille').disabled = !bereit || !vr;
+  $('flach').disabled = !bereit;
+  if (bereit) $('brille').textContent = vr ? 'Mit der Brille spielen' : 'Keine Brille gefunden';
+}
+window.BASTION = {
+  glatt: () => !!document.createElement('canvas').getContext('webgl2')?.getExtension('OCULUS_multiview'),
+  melden(was, wert) {
+    if (was === 'bereit') { bereit = true; $('stand').textContent = ''; knoepfe(); }
+    if (was === 'an') $('vorn').hidden = true;
+    if (was === 'aus') { $('vorn').hidden = false; $('brille').textContent = 'Weiterspielen'; $('flach').hidden = true; $('stand').textContent = ''; }
+    if (was === 'fehler') { $('vorn').hidden = false; $('stand').textContent = 'VR ließ sich nicht starten: ' + wert; }
+  }
+};
+$('brille').onclick = () => { $('stand').textContent = 'Startet …'; BASTION.brille(); };
+$('flach').onclick = () => { $('vorn').hidden = true; $('canvas').focus(); BASTION.flach(); };
+(async () => {
+  try { vr = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch (e) { vr = false; }
+  if (!vr) { $('feld').hidden = true; $('text').textContent = 'Öffne diese Seite im Browser deiner VR-Brille. Dann stehst du selbst auf dem Turm und hältst in jeder Hand einen Blaster.'; }
+  knoepfe();
+})();
+
+async function holen(name) {
+  const a = await fetch('vr1/' + name + '.bin');
+  if (!a.ok) throw new Error(name + ' fehlt');
+  const teile = [], r = a.body.getReader();
+  for (let s; !(s = await r.read()).done;) {
+    teile.push(s.value); geladen += s.value.length;
+    if (!bereit) $('brille').textContent = 'Lädt … ' + Math.min(99, Math.round(100 * geladen / gesamt)) + ' %';
+  }
+  return new Blob(teile);
+}
+const vorrat = Object.fromEntries(Object.keys(GEPACKT).map(n => [n, holen(n)]));
+const original = window.fetch.bind(window);
+window.fetch = async (ziel, opt) => {
+  const name = String(ziel.url || ziel).split('?')[0].split('/').pop();
+  if (!(name in GEPACKT)) return original(ziel, opt);
+  const strom = (await vorrat[name]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(strom, { headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
+};
+</script>
+<script src="vr1/index.js"></script>
+<script>
+(async () => {
+  try {
+    const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":897920,"index.wasm":38034280},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    config.executable = 'vr1/index';
+    config.mainPack = 'vr1/index.pck';
+    await new Engine(config).startGame({});
+  } catch (e) {
+    $('stand').textContent = 'Das Spiel ließ sich nicht laden: ' + (e.message || e);
+  }
+})();
+</script>
+</body>
+</html>
+
