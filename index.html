@@ -15,13 +15,13 @@
 <link rel="apple-touch-icon" href="symbol-180.png">
 <title>Letzte Bastion zusammen</title>
 <style>
-@font-face{font-family:Barlow;font-weight:700;src:url(v33/Barlow-Bold.ttf)}
-@font-face{font-family:Barlow;font-weight:500;src:url(v33/Barlow-Medium.ttf)}
+@font-face{font-family:Barlow;font-weight:700;src:url(v34/Barlow-Bold.ttf)}
+@font-face{font-family:Barlow;font-weight:500;src:url(v34/Barlow-Medium.ttf)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#120c1c;color:#f4eef2;font:500 18px/1.35 Barlow,system-ui,sans-serif;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 #canvas{display:block;position:fixed;inset:0;outline:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#vorn{position:fixed;inset:0;overflow:auto;display:grid;align-items:safe center;padding:calc(16px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));background:linear-gradient(90deg,#120c1c 0 30%,#120c1cb0 60%,#120c1c40),url(v33/titel.jpg) 70% center/cover #120c1c}
+#vorn{position:fixed;inset:0;overflow:auto;display:grid;align-items:safe center;padding:calc(16px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));background:linear-gradient(90deg,#120c1c 0 30%,#120c1cb0 60%,#120c1c40),url(v34/titel.jpg) 70% center/cover #120c1c}
 #karte{width:min(430px,100%)}
 h1{margin:0 0 4px;font-size:40px;line-height:1;font-weight:700}
 #spiele{display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px;padding:4px;border:2px solid #6b5c80;border-radius:12px;background:#120c1cd0;font-weight:700;font-size:20px;text-align:center}
@@ -51,7 +51,7 @@ li+li{margin-top:4px}
 @media (orientation:landscape){#karte:has(#anleitung:not([hidden])){width:min(640px,100%)}}
 #balken{height:6px;margin-top:8px;border-radius:3px;background:#3a3150;overflow:hidden}
 #balken div{height:100%;width:0;background:#4dd0e1}
-@media (orientation:portrait){#vorn{background:linear-gradient(#120c1c00,#120c1ce0 45%,#120c1c),url(v33/titel.jpg) 62% top/auto 60% no-repeat #120c1c;align-items:safe end}}
+@media (orientation:portrait){#vorn{background:linear-gradient(#120c1c00,#120c1ce0 45%,#120c1c),url(v34/titel.jpg) 62% top/auto 60% no-repeat #120c1c;align-items:safe end}}
 @media (max-height:420px){#spiele{margin-bottom:8px;font-size:18px}#spiele>*{padding:4px}h1{font-size:32px}p{margin-bottom:8px;font-size:16px}input,button{height:46px}#qr{width:128px;height:128px}li{font-size:16px;line-height:1.25}.reihe{margin-top:9px}#stand{margin-top:8px}}
 </style>
 
@@ -92,22 +92,22 @@ li+li{margin-top:4px}
   <div id="stand" role="status"></div>
   <div id="balken"><div></div></div>
 </div></main>
-<script src="v33/peerjs.js"></script>
-<script src="v33/qrcode.js"></script>
-<script src="v33/netz.js"></script>
-<script src="v33/pad.js"></script>
-<script src="v33/fernseher.js"></script>
-<script src="v33/index.js"></script>
+<script src="v34/peerjs.js"></script>
+<script src="v34/qrcode.js"></script>
+<script src="v34/netz.js"></script>
+<script src="v34/pad.js"></script>
+<script src="v34/fernseher.js"></script>
+<script src="v34/index.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":903088,"index.wasm":27273617},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-config.executable = 'v33/index';
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":946668,"index.wasm":27273617},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+config.executable = 'v34/index';
 const sag = t => { $('stand').textContent = t; };
 const fehler = e => { console.error(e); sag('Das hat nicht geklappt: ' + (e && e.message || e)); };
 
 // Engine und Spieldaten liegen gepackt neben der Seite (siehe web_packen.py). Sie laden schon, während man den Namen eintippt.
-const GEPACKT = {"index.wasm": 6320900, "index.pck": 843223};
+const GEPACKT = {"index.wasm": 6320900, "index.pck": 885933};
 const gesamt = Object.values(GEPACKT).reduce((a, b) => a + b, 0);
 const original = window.fetch.bind(window);
 let geladen = 0;
@@ -115,7 +115,7 @@ const holen = async name => {
   for (let versuch = 0; ; versuch++) {
     let hier = 0;
     try {
-      const antwort = await original('v33/' + name + '.bin');
+      const antwort = await original('v34/' + name + '.bin');
       if (!antwort.ok) throw new Error('Spieldatei fehlt (' + antwort.status + ')');
       const leser = antwort.body.getReader(), teile = [];
       for (let t; !(t = await leser.read()).done;) {
@@ -236,7 +236,7 @@ const auffrischen = async sucht => {
   try {
     const seite = await (await original('index.html?' + Date.now(), { cache: 'no-store' })).text();
     const neu = /(v\d+)\/netz\.js/.exec(seite)?.[1], frage = new URLSearchParams(location.search);
-    if (!neu || neu === 'v33' || frage.get('neu') === neu || gestartet || NETZ.ich || $('wahl').hidden || $('vorn').hidden) return;
+    if (!neu || neu === 'v34' || frage.get('neu') === neu || gestartet || NETZ.ich || $('wahl').hidden || $('vorn').hidden) return;
     const code = sucht ? NETZ.code : kennung();
     NETZ.ende();
     L.schreib('name', $('name').value.trim());
