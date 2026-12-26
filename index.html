@@ -107,7 +107,7 @@ const sag = t => { $('stand').textContent = t; };
 const fehler = e => { console.error(e); sag('Das hat nicht geklappt: ' + (e && e.message || e)); };
 
 // Engine und Spieldaten liegen gepackt neben der Seite (siehe web_packen.py). Sie laden schon, während man den Namen eintippt.
-const GEPACKT = {"index.wasm": 6320900, "index.pck": 992538};
+const GEPACKT = {"index.wasm": 6320900, "index.pck": 992545};
 const gesamt = Object.values(GEPACKT).reduce((a, b) => a + b, 0);
 const original = window.fetch.bind(window);
 let geladen = 0;
